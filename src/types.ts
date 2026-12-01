@@ -12,18 +12,26 @@ export interface NewGitHubRepositoryResult {
 }
 
 export interface NewGitHubRepositorySettings extends RepositoryLocator {
-	octokit?: Octokit;
-
 	/**
-	 * Whether to create the repository as private (default: `false`).
+	 * Who can see the repository (default: `"public"`).
 	 */
-	private?: boolean;
+	access?: RepoAccessibility;
+
+	octokit?: Octokit;
 
 	template?: RepositoryLocator;
 }
 
 export type OctokitRepositoryData =
 	OctokitTypes.components["schemas"]["full-repository"];
+
+/**
+ * Who can see a repository:
+ * - `"internal"`: members of the owning GitHub Enterprise (organizations only)
+ * - `"private"`: the owner and explicitly invited collaborators or teams
+ * - `"public"`: anyone on the internet
+ */
+export type RepoAccessibility = "internal" | "private" | "public";
 
 export interface RepositoryLocator {
 	owner: string;

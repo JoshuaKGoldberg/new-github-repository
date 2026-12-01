@@ -10,6 +10,7 @@ const mockCreateInOrg = vi.fn();
 const mockCreateForAuthenticatedUser = vi.fn();
 const mockGetAuthenticated = vi.fn();
 const mockRequest = vi.fn();
+const mockUpdate = vi.fn();
 
 const mockRepositoryResponse = {
 	data: { created: true },
@@ -28,6 +29,7 @@ const createMockOctokit = () =>
 				createUsingTemplate: mockCreateUsingTemplate.mockResolvedValue(
 					mockRepositoryResponse,
 				),
+				update: mockUpdate,
 			},
 			users: {
 				getAuthenticated: mockGetAuthenticated,
@@ -59,9 +61,11 @@ describe(newGitHubRepository, () => {
 		expect(mockCreateUsingTemplate).toHaveBeenCalledWith({
 			name: locator.repository,
 			owner: locator.owner,
+			private: false,
 			template_owner: template.owner,
 			template_repo: template.repository,
 		});
+		expect(mockUpdate).not.toHaveBeenCalled();
 	});
 
 	it("creates under the user when the user is the owner", async () => {
@@ -83,6 +87,7 @@ describe(newGitHubRepository, () => {
 		});
 		expect(mockCreateForAuthenticatedUser).toHaveBeenCalledWith({
 			name: locator.repository,
+			private: false,
 		});
 		expect(mockCreateInOrg).not.toHaveBeenCalled();
 		expect(mockCreateUsingTemplate).not.toHaveBeenCalled();
@@ -106,11 +111,12 @@ describe(newGitHubRepository, () => {
 		expect(mockCreateInOrg).toHaveBeenCalledWith({
 			name: locator.repository,
 			org: locator.owner,
+			visibility: "public",
 		});
 		expect(mockCreateUsingTemplate).not.toHaveBeenCalled();
 	});
 
-	it("creates a private repository using a template when private is true", async () => {
+	it("creates a private repository using a template when access is private", async () => {
 		mockRequest.mockResolvedValue({ data: [{}] });
 
 		const template = {
@@ -120,8 +126,8 @@ describe(newGitHubRepository, () => {
 
 		await newGitHubRepository({
 			...locator,
+			access: "private",
 			octokit: createMockOctokit(),
-			private: true,
 			template,
 		});
 
@@ -132,9 +138,39 @@ describe(newGitHubRepository, () => {
 			template_owner: template.owner,
 			template_repo: template.repository,
 		});
+		expect(mockUpdate).not.toHaveBeenCalled();
 	});
 
-	it("creates a private repository under the user when private is true", async () => {
+	it("creates a private repository using a template then switches it to internal when access is internal", async () => {
+		mockRequest.mockResolvedValue({ data: [{}] });
+
+		const template = {
+			owner: "JoshuaKGoldberg",
+			repository: "create-typescript-app",
+		};
+
+		await newGitHubRepository({
+			...locator,
+			access: "internal",
+			octokit: createMockOctokit(),
+			template,
+		});
+
+		expect(mockCreateUsingTemplate).toHaveBeenCalledWith({
+			name: locator.repository,
+			owner: locator.owner,
+			private: true,
+			template_owner: template.owner,
+			template_repo: template.repository,
+		});
+		expect(mockUpdate).toHaveBeenCalledWith({
+			owner: locator.owner,
+			repo: locator.repository,
+			visibility: "internal",
+		});
+	});
+
+	it("creates a private repository under the user when access is private", async () => {
 		mockGetAuthenticated.mockResolvedValueOnce({
 			data: {
 				login: locator.owner,
@@ -144,8 +180,8 @@ describe(newGitHubRepository, () => {
 
 		await newGitHubRepository({
 			...locator,
+			access: "private",
 			octokit: createMockOctokit(),
-			private: true,
 		});
 
 		expect(mockCreateForAuthenticatedUser).toHaveBeenCalledWith({
@@ -154,22 +190,46 @@ describe(newGitHubRepository, () => {
 		});
 	});
 
-	it("creates a private repository under an org when private is true", async () => {
-		mockGetAuthenticated.mockResolvedValueOnce({ data: { login: "other" } });
-		mockRequest.mockResolvedValue({ data: [{}] });
-
-		await newGitHubRepository({
-			...locator,
-			octokit: createMockOctokit(),
-			private: true,
+	it("throws an error without creating a repository when access is internal and the user is the owner", async () => {
+		mockGetAuthenticated.mockResolvedValueOnce({
+			data: {
+				login: locator.owner,
+			},
 		});
 
-		expect(mockCreateInOrg).toHaveBeenCalledWith({
-			name: locator.repository,
-			org: locator.owner,
-			private: true,
-		});
+		await expect(
+			newGitHubRepository({
+				...locator,
+				access: "internal",
+				octokit: createMockOctokit(),
+			}),
+		).rejects.toThrow(
+			"Internal repositories can only be created under organizations, not users.",
+		);
+
+		expect(mockCreateForAuthenticatedUser).not.toHaveBeenCalled();
+		expect(mockCreateInOrg).not.toHaveBeenCalled();
 	});
+
+	it.each(["internal", "private"] as const)(
+		"creates a %s repository under an org when access is %s",
+		async (access) => {
+			mockGetAuthenticated.mockResolvedValueOnce({ data: { login: "other" } });
+			mockRequest.mockResolvedValue({ data: [{}] });
+
+			await newGitHubRepository({
+				...locator,
+				access,
+				octokit: createMockOctokit(),
+			});
+
+			expect(mockCreateInOrg).toHaveBeenCalledWith({
+				name: locator.repository,
+				org: locator.owner,
+				visibility: access,
+			});
+		},
+	);
 
 	it("resolves only after labels have the same length thrice in a row when the repository does not have labels for fewer than 35 calls", async () => {
 		mockGetAuthenticated.mockResolvedValueOnce({ data: {} });

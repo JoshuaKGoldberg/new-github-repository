@@ -44,9 +44,27 @@ await newGitHubRepository({
   - `owner` _(`string`)_: owning user or organization to create the repository under
   - `repository` _(`string`)_: name of the repository to create
 - Optional:
+  - `access` _(`"internal" | "private" | "public"`)_: who can see the repository (default: `"public"`)
   - `octokit` _(`Octokit`)_: [Octokit](https://github.com/octokit/octokit.js#octokit-api-client) instance to use for requests
-  - `private` _(`boolean`)_: whether to create the repository as private (default: `false`)
   - `template` _(`{ owner, string }`)_: locator of a [GitHub template repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/creating-a-template-repository) to create from
+
+### `access`
+
+Who can see the repository, as one of [GitHub's repository visibilities](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/managing-repository-settings/setting-repository-visibility):
+
+- `"internal"`: members of the owning GitHub Enterprise account; only available for organizations owned by an enterprise
+- `"private"`: the owner and explicitly invited collaborators or teams
+- `"public"` _(default)_: anyone on the internet
+
+```ts
+import { newGitHubRepository } from "new-github-repository";
+
+await newGitHubRepository({
+	access: "private",
+	owner: "YourUsername",
+	repository: "a-great-new-repository",
+});
+```
 
 ### `octokit`
 
@@ -64,21 +82,6 @@ const octokit = new Octokit({ auth: "personal-access-token123" });
 await newGitHubRepository({
 	octokit,
 	owner: "YourUsername",
-	repository: "a-great-new-repository",
-});
-```
-
-### `private`
-
-Whether to create the repository as private instead of public.
-Defaults to `false`.
-
-```ts
-import { newGitHubRepository } from "new-github-repository";
-
-await newGitHubRepository({
-	owner: "YourUsername",
-	private: true,
 	repository: "a-great-new-repository",
 });
 ```

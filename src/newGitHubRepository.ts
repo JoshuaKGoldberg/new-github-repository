@@ -1,45 +1,24 @@
+import { Octokit } from "octokit";
 import { octokitFromAuth } from "octokit-from-auth";
 
 import {
 	NewGitHubRepositoryResult,
 	NewGitHubRepositorySettings,
+	RepoAccessibility,
+	RepositoryLocator,
 } from "./types.ts";
 
 export async function newGitHubRepository(
 	settings: NewGitHubRepositorySettings,
 ): Promise<NewGitHubRepositoryResult> {
 	const {
+		access = "public",
 		octokit = await octokitFromAuth(),
-		private: isPrivate,
 		template,
 		...locator
 	} = settings;
-	let response;
 
-	if (template) {
-		response = await octokit.rest.repos.createUsingTemplate({
-			name: locator.repository,
-			owner: locator.owner,
-			private: isPrivate,
-			template_owner: template.owner,
-			template_repo: template.repository,
-		});
-	} else {
-		const currentUser = await octokit.rest.users.getAuthenticated();
-
-		if (currentUser.data.login === locator.owner) {
-			response = await octokit.rest.repos.createForAuthenticatedUser({
-				name: locator.repository,
-				private: isPrivate,
-			});
-		} else {
-			response = await octokit.rest.repos.createInOrg({
-				name: locator.repository,
-				org: locator.owner,
-				private: isPrivate,
-			});
-		}
-	}
+	const response = await createRepository(octokit, access, locator, template);
 
 	// GitHub asynchronously initializes default repo metadata such as labels.
 	// There's no built-in API to determine whether initialization is done,
@@ -80,4 +59,56 @@ export async function newGitHubRepository(
 		data: response.data,
 		initialized: matchedLabelsLength,
 	};
+}
+
+async function createRepository(
+	octokit: Octokit,
+	access: RepoAccessibility,
+	locator: RepositoryLocator,
+	template: RepositoryLocator | undefined,
+) {
+	if (template) {
+		const response = await octokit.rest.repos.createUsingTemplate({
+			name: locator.repository,
+			owner: locator.owner,
+			private: access !== "public",
+			template_owner: template.owner,
+			template_repo: template.repository,
+		});
+
+		// The template API only takes a private boolean, so internal repositories
+		// are created as private and then switched to internal.
+		if (access === "internal") {
+			await octokit.rest.repos.update({
+				owner: locator.owner,
+				repo: locator.repository,
+				// @ts-expect-error -- GitHub Enterprise supports "internal", but the public OpenAPI types don't list it.
+				visibility: access,
+			});
+		}
+
+		return response;
+	}
+
+	const currentUser = await octokit.rest.users.getAuthenticated();
+
+	if (currentUser.data.login === locator.owner) {
+		if (access === "internal") {
+			throw new Error(
+				"Internal repositories can only be created under organizations, not users.",
+			);
+		}
+
+		return await octokit.rest.repos.createForAuthenticatedUser({
+			name: locator.repository,
+			private: access === "private",
+		});
+	}
+
+	return await octokit.rest.repos.createInOrg({
+		name: locator.repository,
+		org: locator.owner,
+		// @ts-expect-error -- GitHub Enterprise supports "internal", but the public OpenAPI types don't list it.
+		visibility: access,
+	});
 }
