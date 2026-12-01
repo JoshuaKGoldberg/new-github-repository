@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.4.0](https://github.com/JoshuaKGoldberg/new-github-repository/compare/0.3.1...0.4.0) (2026-12-01)
+
+### Features
+
+- replace private setting with access ([#611](https://github.com/JoshuaKGoldberg/new-github-repository/issues/611)) ([5c394f9](https://github.com/JoshuaKGoldberg/new-github-repository/commit/5c394f97dc13fda7e5b0b70ed78f7fc1575b4a37)), closes [#600](https://github.com/JoshuaKGoldberg/new-github-repository/issues/600)
+
 ## [0.3.1](https://github.com/JoshuaKGoldberg/new-github-repository/compare/0.3.0...0.3.1) (2026-11-24)
 
 ### Bug Fixes
