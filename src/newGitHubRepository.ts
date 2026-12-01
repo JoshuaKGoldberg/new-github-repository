@@ -11,6 +11,12 @@ import {
 export async function newGitHubRepository(
 	settings: NewGitHubRepositorySettings,
 ): Promise<NewGitHubRepositoryResult> {
+	if ("private" in settings) {
+		throw new Error(
+			'The `private` setting has been replaced by `access`: "internal", "private", or "public".',
+		);
+	}
+
 	const {
 		access = "public",
 		octokit = await octokitFromAuth(),
@@ -67,41 +73,50 @@ async function createRepository(
 	locator: RepositoryLocator,
 	template: RepositoryLocator | undefined,
 ) {
+	const isPrivate = access !== "public";
+
 	if (template) {
+		if (access === "internal" && (await isCurrentUser(octokit, locator))) {
+			throw new Error(internalUserError);
+		}
+
 		const response = await octokit.rest.repos.createUsingTemplate({
 			name: locator.repository,
 			owner: locator.owner,
-			private: access !== "public",
+			private: isPrivate,
 			template_owner: template.owner,
 			template_repo: template.repository,
 		});
 
+		if (access !== "internal") {
+			return response;
+		}
+
 		// The template API only takes a private boolean, so internal repositories
 		// are created as private and then switched to internal.
-		if (access === "internal") {
-			await octokit.rest.repos.update({
+		try {
+			return await octokit.rest.repos.update({
 				owner: locator.owner,
 				repo: locator.repository,
 				// @ts-expect-error -- GitHub Enterprise supports "internal", but the public OpenAPI types don't list it.
 				visibility: access,
 			});
+		} catch (error) {
+			throw new Error(
+				`Created ${locator.owner}/${locator.repository} from a template as private, but could not then make it internal.`,
+				{ cause: error },
+			);
 		}
-
-		return response;
 	}
 
-	const currentUser = await octokit.rest.users.getAuthenticated();
-
-	if (currentUser.data.login === locator.owner) {
+	if (await isCurrentUser(octokit, locator)) {
 		if (access === "internal") {
-			throw new Error(
-				"Internal repositories can only be created under organizations, not users.",
-			);
+			throw new Error(internalUserError);
 		}
 
 		return await octokit.rest.repos.createForAuthenticatedUser({
 			name: locator.repository,
-			private: access === "private",
+			private: isPrivate,
 		});
 	}
 
@@ -111,4 +126,14 @@ async function createRepository(
 		// @ts-expect-error -- GitHub Enterprise supports "internal", but the public OpenAPI types don't list it.
 		visibility: access,
 	});
+}
+
+const internalUserError =
+	"Internal repositories can only be created under organizations, not users.";
+
+async function isCurrentUser(octokit: Octokit, locator: RepositoryLocator) {
+	const currentUser = await octokit.rest.users.getAuthenticated();
+
+	// GitHub logins are case-insensitive.
+	return currentUser.data.login.toLowerCase() === locator.owner.toLowerCase();
 }

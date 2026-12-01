@@ -46,7 +46,7 @@ await newGitHubRepository({
 - Optional:
   - `access` _(`"internal" | "private" | "public"`)_: who can see the repository (default: `"public"`)
   - `octokit` _(`Octokit`)_: [Octokit](https://github.com/octokit/octokit.js#octokit-api-client) instance to use for requests
-  - `template` _(`{ owner, string }`)_: locator of a [GitHub template repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/creating-a-template-repository) to create from
+  - `template` _(`{ owner, repository }`)_: locator of a [GitHub template repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/creating-a-template-repository) to create from
 
 ### `access`
 
@@ -55,6 +55,12 @@ Who can see the repository, as one of [GitHub's repository visibilities](https:/
 - `"internal"`: members of the owning GitHub Enterprise account; only available for organizations owned by an enterprise
 - `"private"`: the owner and explicitly invited collaborators or teams
 - `"public"` _(default)_: anyone on the internet
+
+`"internal"` repositories have a few restrictions:
+
+- Requesting one under a user rather than an organization throws an error without creating anything
+- GitHub's template API can't create them directly, so with `template` the repository is created as private and then switched to internal
+  - If switching fails, such as when the organization restricts visibility changes to owners, the private repository is left in place and an error is thrown
 
 ```ts
 import { newGitHubRepository } from "new-github-repository";
