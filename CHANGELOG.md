@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.4.1](https://github.com/JoshuaKGoldberg/new-github-repository/compare/0.4.0...0.4.1) (2026-12-09)
+
+### Bug Fixes
+
+- **deps:** update dependency @octokit/openapi-types to v30 ([#627](https://github.com/JoshuaKGoldberg/new-github-repository/issues/627)) ([d1edd43](https://github.com/JoshuaKGoldberg/new-github-repository/commit/d1edd43c820f96b6b56a7cf027f13e7564a42e75)), references [#8203](https://github.com/JoshuaKGoldberg/new-github-repository/issues/8203)
+
 ## [0.4.0](https://github.com/JoshuaKGoldberg/new-github-repository/compare/0.3.1...0.4.0) (2026-12-01)
 
 ### Features
